@@ -1,8 +1,21 @@
 import asyncio
 import json
+import os
+import re
 from typing import Callable
 
 import anthropic
+
+DEFAULT_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
+MODEL_FALLBACKS = (
+    "claude-sonnet-4-5-20250929",
+    "claude-3-5-sonnet-20241022",
+)
+WEB_SEARCH_TOOL = {
+    "type": "web_search_20250305",
+    "name": "web_search",
+    "max_uses": 3,
+}
 
 STYLE_DEFAULTS = {"tone": "Professional", "length": "Medium", "hook": "Observation"}
 
@@ -18,6 +31,56 @@ _HOOK_GUIDE = {
 }
 
 
+def _api_error_message(exc: Exception) -> str:
+    if isinstance(exc, anthropic.APIStatusError):
+        body = getattr(exc, "body", None)
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict) and err.get("message"):
+                return str(err["message"])
+    return str(exc)
+
+
+def _is_model_error(exc: anthropic.BadRequestError) -> bool:
+    msg = _api_error_message(exc).lower()
+    return any(
+        token in msg
+        for token in ("model", "not_found", "does not exist", "invalid model")
+    )
+
+
+async def _messages_create(
+    client: anthropic.AsyncAnthropic,
+    *,
+    max_tokens: int,
+    messages: list[dict],
+    system: str | None = None,
+    tools: list[dict] | None = None,
+) -> anthropic.types.Message:
+    models = [DEFAULT_MODEL]
+    for model in MODEL_FALLBACKS:
+        if model not in models:
+            models.append(model)
+
+    last_exc: anthropic.BadRequestError | None = None
+    for model in models:
+        kwargs: dict = {"model": model, "max_tokens": max_tokens, "messages": messages}
+        if system is not None:
+            kwargs["system"] = system
+        if tools is not None:
+            kwargs["tools"] = tools
+        try:
+            return await client.messages.create(**kwargs)
+        except anthropic.BadRequestError as e:
+            if _is_model_error(e):
+                last_exc = e
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No models configured for Anthropic API calls")
+
+
 def _style_instruction(style: dict) -> str:
     tone = style.get("tone", STYLE_DEFAULTS["tone"])
     length = style.get("length", STYLE_DEFAULTS["length"])
@@ -31,10 +94,10 @@ def _style_instruction(style: dict) -> str:
 
 async def _research_company(company: str, client: anthropic.AsyncAnthropic) -> str:
     try:
-        msg = await client.messages.create(
-            model="claude-sonnet-4-6",
+        msg = await _messages_create(
+            client,
             max_tokens=600,
-            tools=[{"type": "web_search_20250305"}],
+            tools=[WEB_SEARCH_TOOL],
             messages=[
                 {
                     "role": "user",
@@ -83,19 +146,18 @@ async def _match_material(
         " Respond with valid JSON only — no markdown fences, no extra keys."
     )
 
-    msg = await client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=400,
+    msg = await _messages_create(
+        client,
+        max_tokens=800,
         system="You are an expert SDR strategist. Respond with valid JSON only.",
         messages=[{"role": "user", "content": user}],
     )
 
     raw = msg.content[0].text.strip()
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-    return json.loads(raw.strip())
+    match = re.search(r'\{.*\}', raw, re.DOTALL)
+    if not match:
+        raise ValueError(f"No JSON object found in model response: {raw[:200]}")
+    return json.loads(match.group())
 
 
 async def _draft_message(
@@ -132,8 +194,8 @@ async def _draft_message(
         "Return only the message text — no JSON, no commentary."
     )
 
-    msg = await client.messages.create(
-        model="claude-sonnet-4-6",
+    msg = await _messages_create(
+        client,
         max_tokens=800,
         system=(
             f"You are an expert SDR copywriter. {_style_instruction(style)} {channel_rule}"
@@ -166,7 +228,7 @@ async def _process_lead(
                 "reasoning": "",
                 "draft": "",
                 "status": "error",
-                "error": str(e),
+                "error": _api_error_message(e),
             }
             on_result(result)
             return result
@@ -197,7 +259,7 @@ async def _process_lead(
                 "reasoning": reasoning,
                 "draft": "",
                 "status": "error",
-                "error": str(e),
+                "error": _api_error_message(e),
             }
             on_result(result)
             return result
@@ -220,7 +282,7 @@ async def run_pipeline(
     anthropic_key: str,
     on_result: Callable[[dict], None],
 ) -> dict[str, dict]:
-    client = anthropic.AsyncAnthropic(api_key=anthropic_key)
+    client = anthropic.AsyncAnthropic(api_key=anthropic_key.strip())
     semaphore = asyncio.Semaphore(5)
 
     async def process_one(lead: dict) -> dict:

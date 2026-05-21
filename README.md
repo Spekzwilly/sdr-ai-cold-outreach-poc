@@ -92,10 +92,19 @@ pip install -r requirements.txt
 ### Run
 
 ```bash
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 streamlit run app.py
 ```
 
+> **Note:** Always activate the venv first. The project deps (including Streamlit) are installed in `.venv/`, not in the system Python. Running `streamlit` without activating will fail with "command not found" or "module not found".
+
 Open [http://localhost:8501](http://localhost:8501) in your browser.
+
+### Live demo (Streamlit Community Cloud)
+
+**https://sdr-ai-cold-outreach-poc.streamlit.app**
+
+Paste your Anthropic API key in the sidebar to run generation. To deploy or redeploy from GitHub: [Create app on Streamlit Cloud](https://share.streamlit.io/deploy?repository=Spekzwilly/sdr-ai-cold-outreach-poc&branch=main&mainModule=app.py) — set **Main file path** to `app.py`, branch `main`.
 
 ### Optional: Pre-fill API key via `.env`
 

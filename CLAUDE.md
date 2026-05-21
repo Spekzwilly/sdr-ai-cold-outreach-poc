@@ -47,6 +47,21 @@ Uses Claude's native `web_search_20250305` tool — no Tavily. Falls back to emp
 
 `leads`, `materials`, `results`, `approved` (set), `selected_lead`, `drafts`, `ingestion_warnings`, `anthropic_key`
 
+## Running Locally
+
+Dependencies are installed in `.venv/` (hidden virtualenv — not on PATH by default). Always use the venv binaries directly:
+
+```bash
+# Launch the app
+.venv/bin/streamlit run app.py
+
+# Or activate first
+source .venv/bin/activate
+streamlit run app.py
+```
+
+Do **not** use the system `python3` or `pip3` — they point to Homebrew Python 3.14 which does not have the project deps.
+
 ## No-Gos
 
 - **Do not re-add Tavily** — removed intentionally; Claude native web search replaces it

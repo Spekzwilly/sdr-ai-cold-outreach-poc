@@ -128,7 +128,7 @@ def _render_sidebar():
             use_container_width=True,
         ):
             _run_generation(
-                st.session_state.anthropic_key,
+                st.session_state.anthropic_key.strip(),
                 {"tone": tone, "length": length, "hook": hook},
             )
 
@@ -146,7 +146,8 @@ def _render_table(channel_leads: list, results: dict, channel: str):
         is_approved = lead["id"] in st.session_state.approved
         status_val = r.get("status")
         if status_val == "error":
-            status = "Error"
+            error_detail = r.get("error", "")
+            status = f"Error: {error_detail[:120]}" if error_detail else "Error"
         elif is_approved:
             status = "✅ Approved"
         elif status_val == "pending":
@@ -262,12 +263,10 @@ def _render_email_actions(lead: dict, draft: str, sendgrid_key: str):
             st.error(f"Send failed: {e}")
 
 
+@st.dialog("Lead Details", width="large")
 def _render_drawer(lead_map: dict, results: dict, sendgrid_key: str):
     sel_id = st.session_state.get("selected_lead")
-
     if not sel_id or sel_id not in results:
-        st.markdown("### Details")
-        st.info("Select a lead row to review details here.")
         return
 
     lead = lead_map[sel_id]
@@ -309,6 +308,11 @@ def _render_drawer(lead_map: dict, results: dict, sendgrid_key: str):
         _render_linkedin_actions(lead, edited)
     else:
         _render_email_actions(lead, edited, sendgrid_key)
+
+    st.markdown("---")
+    if st.button("Close", key=f"close_drawer_{sel_id}", use_container_width=True):
+        st.session_state.selected_lead = None
+        st.rerun()
 
 
 # ── main ─────────────────────────────────────────────────────────────────────
@@ -353,18 +357,15 @@ def main():
     email_leads = [l for l in leads if l["channel"] == "email" and l["id"] in results]
     linkedin_leads = [l for l in leads if l["channel"] == "linkedin" and l["id"] in results]
 
-    col_left, col_right = st.columns([2, 3])
+    tab_email, tab_linkedin = st.tabs(
+        [f"Email ({len(email_leads)})", f"LinkedIn ({len(linkedin_leads)})"]
+    )
+    with tab_email:
+        _render_table(email_leads, results, "email")
+    with tab_linkedin:
+        _render_table(linkedin_leads, results, "linkedin")
 
-    with col_left:
-        tab_email, tab_linkedin = st.tabs(
-            [f"Email ({len(email_leads)})", f"LinkedIn ({len(linkedin_leads)})"]
-        )
-        with tab_email:
-            _render_table(email_leads, results, "email")
-        with tab_linkedin:
-            _render_table(linkedin_leads, results, "linkedin")
-
-    with col_right:
+    if st.session_state.get("selected_lead"):
         _render_drawer(lead_map, results, sendgrid_key)
 
 
