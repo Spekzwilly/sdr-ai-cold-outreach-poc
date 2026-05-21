@@ -1,0 +1,12 @@
+.spectra/
+openspec/.vector-search.db*
+.venv/
+__pycache__/
+*.pyc
+.env
+.claude/
+.cursor/
+.cursorrules
+.agent/
+.gemini/
+.opencode/

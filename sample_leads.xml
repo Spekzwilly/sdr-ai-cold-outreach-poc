@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leads>
+  <lead>
+    <name>Sarah Chen</name>
+    <company>Shopify</company>
+    <industry>E-commerce</industry>
+    <channel>email</channel>
+    <contact>sarah.chen@shopify.com</contact>
+  </lead>
+  <lead>
+    <name>Marcus Johnson</name>
+    <company>Stripe</company>
+    <industry>Fintech</industry>
+    <channel>linkedin</channel>
+    <contact>https://www.linkedin.com/in/marcusjohnson</contact>
+  </lead>
+  <lead>
+    <name>Aisha Patel</name>
+    <company>Notion</company>
+    <industry>SaaS / Productivity</industry>
+    <channel>email</channel>
+    <contact>aisha.patel@notion.so</contact>
+  </lead>
+  <lead>
+    <name>Tom Rivera</name>
+    <company>Figma</company>
+    <industry>Design Tools</industry>
+    <channel>linkedin</channel>
+    <contact>https://www.linkedin.com/in/tomrivera</contact>
+  </lead>
+  <lead>
+    <name>Incomplete Lead</name>
+    <company>MissingContact Corp</company>
+    <industry>Tech</industry>
+    <channel>email</channel>
+    <contact></contact>
+  </lead>
+</leads>
